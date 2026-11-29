@@ -1,5 +1,5 @@
 import { createServer as createHttpServer, type IncomingHttpHeaders, type Server } from "http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRemoteJWKSet, customFetch, jwtVerify } from "jose";
 import { createServer, type TokenMap } from "@emulators/core";
 import { googlePlugin, seedFromConfig, type GoogleSeedConfig } from "../index.js";
@@ -285,13 +285,23 @@ describe("Gmail push notifications", () => {
 
   it("drops a second notification within a second, as Gmail does", async () => {
     const { control, r } = await watched();
-    await control("/gmail/arrive", { to: USER, subject: "1" });
-    const second = (await (await control("/gmail/arrive", { to: USER, subject: "2" })).json()) as Json;
-    expect(second.pushes).toEqual([]);
-    expect(r.received).toHaveLength(1);
-    await new Promise((res) => setTimeout(res, 1050));
-    await control("/gmail/arrive", { to: USER, subject: "3" });
-    expect(r.received).toHaveLength(2);
+    // The clock the once-a-second rule reads, set per arrival: the test does not
+    // depend on how fast the machine runs.
+    const t0 = Date.now();
+    const clock = vi.spyOn(Date, "now");
+    try {
+      clock.mockReturnValue(t0);
+      await control("/gmail/arrive", { to: USER, subject: "1" });
+      clock.mockReturnValue(t0 + 10);
+      const second = (await (await control("/gmail/arrive", { to: USER, subject: "2" })).json()) as Json;
+      expect(second.pushes).toEqual([]);
+      expect(r.received).toHaveLength(1);
+      clock.mockReturnValue(t0 + 1050);
+      await control("/gmail/arrive", { to: USER, subject: "3" });
+      expect(r.received).toHaveLength(2);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("previews the exact push without sending it, and stops after users.stop", async () => {
