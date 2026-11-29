@@ -58,7 +58,7 @@ Every running service also exposes a public control plane under `/_emulate`:
 | `GET /_emulate/faults`        | List armed faults with remaining counts                                                                                             |
 | `DELETE /_emulate/faults`     | Clear all armed faults                                                                                                              |
 | `DELETE /_emulate/faults/:id` | Clear one armed fault                                                                                                               |
-| `GET /_emulate/logs`          | Webhook deliveries plus recent requests                                                                                             |
+| `GET /_emulate/logs`          | Webhook deliveries (with the request sent, its exact body, and the response) plus recent requests                                                                                             |
 | `GET /_emulate/state`         | Current emulator store snapshot                                                                                                     |
 | `POST /_emulate/reset`        | Reset state, webhooks, and request logs, then replay seed data                                                                      |
 | `POST /_emulate/seed`         | Add runtime seed data using the service seed schema                                                                                 |
@@ -778,7 +778,7 @@ Every endpoint below is fully stateful. Creates, updates, and deletes persist in
 
 ### Webhooks
 
-- Repo webhooks: full CRUD, ping, test, deliveries
+- Repo webhooks: full CRUD, ping, test, deliveries; `GET /repos/:owner/:repo/hooks/:hook_id/deliveries/:delivery_id` returns, as GitHub does, `request: { headers, payload }` (with `X-Hub-Signature-256` and `X-GitHub-Event`) and `response: { headers, payload }`, and `/_emulate/logs` keeps the exact body string the signature covers as `request.body`, so a test can replay a delivery byte for byte. Hosted instances keep the delivery history across unloads
 - Org webhooks: full CRUD, ping
 - Real HTTP delivery to registered URLs on all state changes
 

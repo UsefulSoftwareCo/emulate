@@ -10,6 +10,7 @@ import {
   type StoreSnapshot,
   type TokenMap,
   type WebhookDispatcher,
+  type WebhookDelivery,
   type WebhookDispatcherSnapshot,
   tokenEntry,
   tokenUser,
@@ -79,6 +80,9 @@ const TOKENS_COMPLETE_KEY = "minted-complete";
 // the id counters under WEBHOOKS_KEY, one value per subscription under the prefix.
 const WEBHOOKS_KEY = "webhooks";
 const WEBHOOK_SUB_PREFIX = "webhooks:sub:";
+// Delivery history (what was sent and what came back), one value per delivery,
+// written once like the ledger, so a delivery can be read back after an unload.
+const WEBHOOK_DELIVERY_PREFIX = "webhooks:delivery:";
 // The most recent saves that failed, newest last, shown at GET /_emulate/persistence.
 const SAVE_FAILURES_KEY = "persist:failures";
 const MAX_SAVE_FAILURES = 20;
@@ -129,6 +133,7 @@ const ledgerEntryKey = (id: string): string => `${LEDGER_ENTRY_PREFIX}${encodeKe
 const ledgerIdNumber = (key: string): number =>
   Number(decodeKeyPart(key.slice(LEDGER_ENTRY_PREFIX.length)).replace(/^req_/, ""));
 const webhookSubKey = (id: number): string => `${WEBHOOK_SUB_PREFIX}${id}`;
+const webhookDeliveryKey = (id: number): string => `${WEBHOOK_DELIVERY_PREFIX}${id}`;
 const isStoreKey = (key: string) =>
   key === SNAPSHOT_META_KEY || key.startsWith(SNAPSHOT_ITEM_PREFIX) || key.startsWith(SNAPSHOT_DATA_PREFIX);
 
@@ -175,6 +180,8 @@ export class EmulatorDurableObject {
   // Keys of the ledger entries in storage. Entries never change once recorded, so a
   // save writes only new ones and deletes the ones the ledger has dropped.
   private writtenLedger?: Set<string>;
+  // Keys of the webhook deliveries in storage, written once each, like the ledger.
+  private writtenDeliveries?: Set<string>;
   private saveFailures: SaveFailure[] = [];
   // Set when a save that included the store failed: the next save includes it too.
   private storeUnsaved = false;
@@ -444,6 +451,8 @@ export class EmulatorDurableObject {
     ledger.restore(ledgerSnapshot);
     faults.restore(faultSnapshot);
     webhooks.restore(webhookSnapshot);
+    const savedDeliveries = await this.storage.list<WebhookDelivery>({ prefix: WEBHOOK_DELIVERY_PREFIX });
+    webhooks.restoreDeliveries([...savedDeliveries.values()].sort((a, b) => a.id - b.id));
     resetService = async () => {
       store.reset();
       webhooks.clear();
@@ -534,6 +543,9 @@ export class EmulatorDurableObject {
     const live = this.live;
     if (!live) return;
     const written = (this.written ??= await this.readWritten());
+    const writtenDeliveries = (this.writtenDeliveries ??= new Set(
+      (await this.storage.list({ prefix: WEBHOOK_DELIVERY_PREFIX })).keys(),
+    ));
     const writtenLedger = (this.writtenLedger ??= new Set(
       (await this.storage.list({ prefix: LEDGER_ENTRY_PREFIX })).keys(),
     ));
@@ -566,6 +578,21 @@ export class EmulatorDurableObject {
       writtenLedger.delete(key);
     }
 
+    const deliveries = new Set<string>();
+    for (const delivery of live.webhooks.getDeliveries()) {
+      const key = webhookDeliveryKey(delivery.id);
+      deliveries.add(key);
+      if (!writtenDeliveries.has(key)) {
+        puts.push({ key, value: delivery });
+        writtenDeliveries.add(key);
+      }
+    }
+    for (const key of writtenDeliveries) {
+      if (deliveries.has(key)) continue;
+      deletes.push(key);
+      writtenDeliveries.delete(key);
+    }
+
     if (puts.length === 0 && deletes.length === 0) return;
     try {
       await inBatches(puts, (put) => this.storage.put(put.key, put.value));
@@ -574,6 +601,7 @@ export class EmulatorDurableObject {
       // Storage no longer matches the recorded values; read it again next time.
       this.written = undefined;
       this.writtenLedger = undefined;
+      this.writtenDeliveries = undefined;
       throw error;
     }
   }
@@ -640,10 +668,12 @@ export class EmulatorDurableObject {
       await this.storage.delete(FAULTS_KEY);
       await this.storage.delete(WEBHOOKS_KEY);
       await this.deletePrefix(WEBHOOK_SUB_PREFIX);
+      await this.deletePrefix(WEBHOOK_DELIVERY_PREFIX);
       await this.writeStateMeta({ seed, strict: strict !== false });
       this.live = undefined;
       this.written = undefined;
       this.writtenLedger = undefined;
+      this.writtenDeliveries = undefined;
       await this.ensure(service, instance, baseUrl);
       await this.save(`${request.method} ${path}`);
       return Response.json({ ok: true, url: baseUrl, strict: strict !== false });

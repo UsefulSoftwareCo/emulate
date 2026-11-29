@@ -119,6 +119,27 @@ function formatHookDelivery(d: WebhookDelivery, baseUrl: string, pathPrefix: str
   };
 }
 
+/**
+ * The request and response of one delivery, as GitHub's single-delivery endpoint
+ * returns them: request headers (with X-Hub-Signature-256 and X-GitHub-Event) and
+ * payload, and the receiver's response headers and payload. The exact body string
+ * the signature covers is at /_emulate/logs as request.body.
+ */
+function hookDeliveryDetail(d: WebhookDelivery) {
+  let payload: unknown = d.payload;
+  if (d.request) {
+    try {
+      payload = JSON.parse(d.request.body);
+    } catch {
+      payload = d.request.body;
+    }
+  }
+  return {
+    request: { headers: d.request?.headers ?? null, payload },
+    response: { headers: d.response?.headers ?? null, payload: d.response?.body ?? null },
+  };
+}
+
 export function webhooksRoutes({ app, store, webhooks, baseUrl }: RouteContext): void {
   const gh = getGitHubStore(store);
 
@@ -341,7 +362,7 @@ export function webhooksRoutes({ app, store, webhooks, baseUrl }: RouteContext):
     if (!d) throw notFoundResponse();
 
     const pp = pathPrefixForWebhook(wh, `${owner}/${repoName}`);
-    return c.json(formatHookDelivery(d, baseUrl, pp, wh.id));
+    return c.json({ ...formatHookDelivery(d, baseUrl, pp, wh.id), ...hookDeliveryDetail(d) });
   });
 
   // --- Organization webhooks ---
