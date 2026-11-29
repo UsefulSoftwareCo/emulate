@@ -456,6 +456,7 @@ export function pullsRoutes({ app, store, webhooks, baseUrl }: RouteContext): vo
       "opened",
       {
         action: "opened",
+        number: prFmt.number,
         pull_request: prFmt,
         repository: formatRepo(repo, gh, baseUrl),
         sender: formatUser(actor, baseUrl),
@@ -558,6 +559,7 @@ export function pullsRoutes({ app, store, webhooks, baseUrl }: RouteContext): vo
         "closed",
         {
           action: "closed",
+          number: prFmt.number,
           pull_request: prFmt,
           repository: formatRepo(repo, gh, baseUrl),
           sender: formatUser(actor, baseUrl),
@@ -571,6 +573,7 @@ export function pullsRoutes({ app, store, webhooks, baseUrl }: RouteContext): vo
         "reopened",
         {
           action: "reopened",
+          number: prFmt.number,
           pull_request: prFmt,
           repository: formatRepo(repo, gh, baseUrl),
           sender: formatUser(actor, baseUrl),
@@ -584,6 +587,7 @@ export function pullsRoutes({ app, store, webhooks, baseUrl }: RouteContext): vo
         "edited",
         {
           action: "edited",
+          number: prFmt.number,
           pull_request: prFmt,
           repository: formatRepo(repo, gh, baseUrl),
           sender: formatUser(actor, baseUrl),
@@ -708,6 +712,7 @@ export function pullsRoutes({ app, store, webhooks, baseUrl }: RouteContext): vo
       "closed",
       {
         action: "closed",
+        number: prFmt.number,
         pull_request: { ...prFmt, merged: true },
         repository: formatRepo(repo, gh, baseUrl),
         sender: formatUser(actor, baseUrl),
@@ -833,6 +838,7 @@ export function pullsRoutes({ app, store, webhooks, baseUrl }: RouteContext): vo
       "review_requested",
       {
         action: "review_requested",
+        number: prFmt.number,
         pull_request: prFmt,
         repository: formatRepo(repo, gh, baseUrl),
         sender: formatUser(actor, baseUrl),
