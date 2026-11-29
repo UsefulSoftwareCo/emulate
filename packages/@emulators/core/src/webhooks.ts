@@ -24,6 +24,32 @@ export interface WebhookDelivery {
   hook_ref?: string;
   /** Address the delivery was sent to (set by `deliver`). */
   url?: string;
+  /** What was sent: the headers and the exact body string, so a test can check the signature byte for byte. */
+  request?: { headers: Record<string, string>; body: string };
+  /** What came back, when anything did: headers and body (the body capped at 64 KiB). */
+  response?: { headers: Record<string, string>; body: string };
+}
+
+/** The most of a receiver's response body a delivery keeps. */
+const RESPONSE_BODY_LIMIT = 64 * 1024;
+
+/**
+ * The receiver's response as a delivery keeps it. Never throws: recording the
+ * response must not change whether the delivery succeeded.
+ */
+async function recordResponse(response: Response): Promise<{ headers: Record<string, string>; body: string }> {
+  const headers: Record<string, string> = {};
+  let body = "";
+  try {
+    response.headers.forEach((value, key) => {
+      headers[key] = value;
+    });
+    const text = await response.text();
+    body = text.length > RESPONSE_BODY_LIMIT ? text.slice(0, RESPONSE_BODY_LIMIT) : text;
+  } catch {
+    // the receiver closed the body early, or the response has no headers to read
+  }
+  return { headers, body };
 }
 
 /**
@@ -133,22 +159,28 @@ export class WebhookDispatcher {
         signatureHeaders["X-Hub-Signature-256"] = `sha256=${hmac}`;
       }
 
+      const headers: Record<string, string> = {
+        Accept: "*/*",
+        "Content-Type": "application/json",
+        "User-Agent": "GitHub-Hookshot/emulate",
+        "X-GitHub-Event": event,
+        "X-GitHub-Delivery": String(delivery.id),
+        "X-GitHub-Hook-ID": String(sub.id),
+        ...signatureHeaders,
+      };
+      delivery.request = { headers, body };
       try {
         const start = Date.now();
         const response = await fetch(sub.url, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-GitHub-Event": event,
-            "X-GitHub-Delivery": String(delivery.id),
-            ...signatureHeaders,
-          },
+          headers,
           body,
           signal: AbortSignal.timeout(10000),
         });
         delivery.duration = Date.now() - start;
         delivery.status_code = response.status;
         delivery.success = response.ok;
+        delivery.response = await recordResponse(response);
       } catch {
         delivery.duration = 0;
         delivery.success = false;
@@ -187,6 +219,7 @@ export class WebhookDispatcher {
       success: false,
       hook_ref: raw.hookRef,
       url: raw.url,
+      request: { headers: { ...raw.headers }, body: raw.body },
     };
     const start = Date.now();
     try {
@@ -198,7 +231,7 @@ export class WebhookDispatcher {
       });
       delivery.status_code = response.status;
       delivery.success = response.ok;
-      await response.body?.cancel().catch(() => {});
+      delivery.response = await recordResponse(response);
     } catch {
       delivery.success = false;
     }
@@ -224,10 +257,15 @@ export class WebhookDispatcher {
     this.deliveryIdCounter = 1;
   }
 
+  /** Put back a saved delivery history (a host that rebuilds the emulator from storage). */
+  restoreDeliveries(deliveries: WebhookDelivery[]): void {
+    this.deliveries = deliveries.slice(-MAX_DELIVERIES);
+  }
+
   /**
    * The registered subscriptions and id counters, for a host that rebuilds the
-   * emulator from storage. Delivery history is not included: it can be large and
-   * each delivery is already recorded on the request ledger.
+   * emulator from storage. Delivery history is saved separately, one value per
+   * delivery (see `restoreDeliveries`), since it is written once and can be large.
    */
   serialize(): WebhookDispatcherSnapshot {
     return {

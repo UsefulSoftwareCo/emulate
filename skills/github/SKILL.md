@@ -435,6 +435,12 @@ curl -X POST http://localhost:4001/repos/octocat/hello-world/hooks \
 
 # Full CRUD, ping, test, deliveries
 # Org webhooks also supported
+
+# One delivery as GitHub returns it: request { headers, payload } and response { headers, payload }
+curl http://localhost:4001/repos/octocat/hello-world/hooks/1/deliveries/1 -H "Authorization: Bearer $TOKEN"
+
+# The exact body string the X-Hub-Signature-256 covers, to replay a delivery to an app
+curl http://localhost:4001/_emulate/logs | jq '.webhooks[] | {id, headers: .request.headers, body: .request.body}'
 ```
 
 ### Search

@@ -96,7 +96,7 @@ Every endpoint below is fully stateful. Creates, updates, and deletes persist in
 
 ## Webhooks
 
-- Repo webhooks: full CRUD, ping, test, deliveries
+- Repo webhooks: full CRUD, ping, test, deliveries; `GET /repos/:owner/:repo/hooks/:hook_id/deliveries/:delivery_id` returns, as GitHub does, `request: { headers, payload }` (with `X-Hub-Signature-256` and `X-GitHub-Event`) and `response: { headers, payload }`, and `/_emulate/logs` keeps the exact body string the signature covers as `request.body`, so a test can replay a delivery byte for byte. Hosted instances keep the delivery history across unloads
 - Org webhooks: full CRUD, ping
 - Real HTTP delivery to registered URLs on all state changes
 

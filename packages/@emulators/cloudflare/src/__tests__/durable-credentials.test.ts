@@ -369,3 +369,52 @@ describe("revoking one token on a hosted instance", () => {
     expect(((await refused.json()) as Json).error.code).toBe("invalid_api_key");
   });
 });
+
+describe("GitHub webhook delivery details on a hosted instance", () => {
+  it("returns the request sent and the response received, as GitHub does, across eviction", async () => {
+    const h = hosted();
+    const base = "https://emulators.dev/github/delivery-detail";
+    await h.json(`${base}/__seed`, githubSeed);
+    const token = await githubToken(h, base);
+    const auth = { authorization: `Bearer ${token}` };
+    const hook = await receiver();
+    const created = (await (
+      await h.json(
+        `${base}/repos/ada/widget/hooks`,
+        {
+          name: "web",
+          active: true,
+          events: ["issues"],
+          config: { url: hook.url, content_type: "json", secret: "s3cret" },
+        },
+        auth,
+      )
+    ).json()) as Json;
+    await h.json(`${base}/repos/ada/widget/issues`, { title: "signed" }, auth);
+    await vi.waitFor(() => expect(hook.received).toHaveLength(1));
+    await h.call(`${base}/user`, { headers: auth }); // the next request saves the finished delivery
+
+    h.evict();
+    const list = (await (
+      await h.call(`${base}/repos/ada/widget/hooks/${created.id}/deliveries`, { headers: auth })
+    ).json()) as Json[];
+    expect(list).toHaveLength(1);
+    const one = (await (
+      await h.call(`${base}/repos/ada/widget/hooks/${created.id}/deliveries/${list[0]!.id}`, { headers: auth })
+    ).json()) as Json;
+    expect(one.request.headers["X-GitHub-Event"]).toBe("issues");
+    expect(one.request.payload.issue.title).toBe("signed");
+    expect(one.response).toMatchObject({ payload: "" });
+    expect(one.response.headers).toBeTypeOf("object");
+
+    // The exact body is at /_emulate/logs; the signature verifies over it, and it is what the receiver got.
+    const logs = (await (await h.call(`${base}/_emulate/logs`)).json()) as Json;
+    const sent = (logs.webhooks as Json[]).find((d) => d.id === list[0]!.id)!;
+    const { createHmac } = await import("node:crypto");
+    expect(one.request.headers["X-Hub-Signature-256"]).toBe(
+      "sha256=" + createHmac("sha256", "s3cret").update(sent.request.body).digest("hex"),
+    );
+    expect(sent.request.body).toBe(hook.received[0]!.body);
+    expect(hook.received[0]!.headers["x-hub-signature-256"]).toBe(one.request.headers["X-Hub-Signature-256"]);
+  });
+});
