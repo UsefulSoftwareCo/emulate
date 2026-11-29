@@ -1,14 +1,21 @@
 # Changelog
 
-## 0.17.8
+## 0.17.9
 
 <!-- release:start -->
+
+### Fixes
+
+- **GitHub `pull_request` webhook payloads carry the top-level `number`,** beside `action`, `pull_request` and `repository`, as GitHub's do.
+- **A dispatched webhook delivery records its address,** so its `/_emulate/logs` entry has a `url` like other deliveries.
+
+<!-- release:end -->
+
+## 0.17.8
 
 ### New Features
 
 - **GitHub webhook deliveries keep what was sent and what came back.** `GET /repos/:owner/:repo/hooks/:hook_id/deliveries/:delivery_id` returns `request: { headers, payload }` (with `X-Hub-Signature-256` and `X-GitHub-Event`) and `response: { headers, payload }`, as GitHub does, and `/_emulate/logs` keeps the exact body string the signature covers as `request.body`, so a test can check the signature byte for byte and replay a delivery. Deliveries also send `Accept`, `User-Agent` and `X-GitHub-Hook-ID` as GitHub's do, and hosted instances keep the delivery history across unloads.
-
-<!-- release:end -->
 
 ## 0.17.7
 
