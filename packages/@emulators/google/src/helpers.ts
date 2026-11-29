@@ -1219,41 +1219,43 @@ function buildQueryPredicates(
 
   const lower = cleaned.toLowerCase();
   if (lower === "or" || lower === "and") return [];
+  // The text after an operator, by the operator's own length (not a hand-counted offset).
+  const after = (text: string, operator: string) => text.slice(operator.length);
 
   if (lower.startsWith("-label:")) {
-    const labelQuery = cleaned.slice(7);
+    const labelQuery = after(cleaned, "-label:");
     return [(message) => !messageMatchesLabelQuery(gs, userEmail, message, labelQuery)];
   }
 
   if (lower.startsWith("label:")) {
-    const labelQuery = cleaned.slice(6);
+    const labelQuery = after(cleaned, "label:");
     return [(message) => messageMatchesLabelQuery(gs, userEmail, message, labelQuery)];
   }
 
   if (lower.startsWith("in:")) {
-    const labelQuery = cleaned.slice(3);
+    const labelQuery = after(cleaned, "in:");
     return [(message) => messageMatchesLabelQuery(gs, userEmail, message, labelQuery)];
   }
 
   if (lower.startsWith("is:")) {
-    const state = cleaned.slice(3).toLowerCase();
+    const state = after(cleaned, "is:").toLowerCase();
     if (state === "read") return [(message) => !message.label_ids.includes("UNREAD")];
     return [(message) => messageMatchesLabelQuery(gs, userEmail, message, state)];
   }
 
   if (lower.startsWith("from:")) {
-    const value = cleaned.slice(5).toLowerCase();
+    const value = after(cleaned, "from:").toLowerCase();
     return value ? [(message) => message.from.toLowerCase().includes(value)] : [];
   }
 
   if (lower.startsWith("to:")) {
-    const value = cleaned.slice(3).toLowerCase();
+    const value = after(cleaned, "to:").toLowerCase();
     return value ? [(message) => message.to.toLowerCase().includes(value)] : [];
   }
 
   // list: matches mailing-list mail by the list's address or id (List-Id, List-Post).
   if (lower.startsWith("list:")) {
-    const value = cleaned.slice(5).replace(/[<>]/g, "").toLowerCase();
+    const value = after(cleaned, "list:").replace(/[<>]/g, "").toLowerCase();
     return value
       ? [
           (message) =>
@@ -1265,22 +1267,22 @@ function buildQueryPredicates(
   }
 
   if (lower.startsWith("subject:")) {
-    const value = cleaned.slice(8).toLowerCase();
+    const value = after(cleaned, "subject:").toLowerCase();
     return value ? [(message) => message.subject.toLowerCase().includes(value)] : [];
   }
 
   if (lower.startsWith("rfc822msgid:")) {
-    const value = cleaned.slice(11).replace(/[<>]/g, "").toLowerCase();
+    const value = after(cleaned, "rfc822msgid:").replace(/[<>]/g, "").toLowerCase();
     return value ? [(message) => message.message_id.replace(/[<>]/g, "").toLowerCase() === value] : [];
   }
 
   if (lower.startsWith("before:")) {
-    const timestamp = parseDateFilter(cleaned.slice(7));
+    const timestamp = parseDateFilter(after(cleaned, "before:"));
     return timestamp != null ? [(message) => Number(message.internal_date) < timestamp] : [];
   }
 
   if (lower.startsWith("after:")) {
-    const timestamp = parseDateFilter(cleaned.slice(6));
+    const timestamp = parseDateFilter(after(cleaned, "after:"));
     return timestamp != null ? [(message) => Number(message.internal_date) > timestamp] : [];
   }
 

@@ -328,3 +328,40 @@ describe("Gmail push notifications", () => {
     expect(log.deliveries[0]).toMatchObject({ email: USER, acknowledged: true });
   });
 });
+
+describe("rfc822msgid: search", () => {
+  it("finds a sent message by its Message-ID, with or without angle brackets, and nothing else", async () => {
+    const { call } = setup();
+    const raw = (id: string, subject: string) =>
+      Buffer.from(
+        [`From: ${USER}`, "To: friend@example.com", `Subject: ${subject}`, `Message-ID: ${id}`, "", "hello"].join(
+          "\r\n",
+        ),
+      ).toString("base64url");
+    for (const [id, subject] of [
+      ["<held-send-1@app.example>", "first"],
+      ["<held-send-2@app.example>", "second"],
+    ]) {
+      const sent = await call("/gmail/v1/users/me/messages/send", {
+        method: "POST",
+        body: JSON.stringify({ raw: raw(id!, subject!) }),
+      });
+      expect(sent.status).toBe(200);
+    }
+    const search = async (q: string) =>
+      ((await (await call(`/gmail/v1/users/me/messages?q=${encodeURIComponent(q)}`)).json()) as Json).messages ?? [];
+    const subjects = async (q: string) => {
+      const found = (await search(q)) as Array<{ id: string }>;
+      const out: string[] = [];
+      for (const m of found) {
+        const full = (await (await call(`/gmail/v1/users/me/messages/${m.id}?format=metadata`)).json()) as Json;
+        out.push(full.payload.headers.find((h: Json) => h.name === "Subject").value);
+      }
+      return out;
+    };
+    expect(await subjects("rfc822msgid:<held-send-1@app.example>")).toEqual(["first"]);
+    expect(await subjects("rfc822msgid:held-send-1@app.example")).toEqual(["first"]);
+    expect(await subjects("rfc822msgid:HELD-SEND-2@APP.EXAMPLE")).toEqual(["second"]);
+    expect(await search("rfc822msgid:<missing@app.example>")).toEqual([]);
+  });
+});
