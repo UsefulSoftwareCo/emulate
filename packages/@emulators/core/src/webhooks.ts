@@ -22,7 +22,7 @@ export interface WebhookDelivery {
   success: boolean;
   /** Provider-side id of the receiving hook when it is not a small integer (set by `deliver`). */
   hook_ref?: string;
-  /** Address the delivery was sent to (set by `deliver`). */
+  /** Address the delivery was sent to. */
   url?: string;
   /** What was sent: the headers and the exact body string, so a test can check the signature byte for byte. */
   request?: { headers: Record<string, string>; body: string };
@@ -149,6 +149,7 @@ export class WebhookDispatcher {
         delivered_at: new Date().toISOString(),
         duration: null,
         success: false,
+        url: sub.url,
       };
 
       const body = JSON.stringify(payload);

@@ -210,9 +210,13 @@ describe("webhook installation enrichment", () => {
     const [, init] = mockFetch.mock.calls[0]!;
     const body = JSON.parse((init as RequestInit).body as string);
     expect(body.action).toBe("closed");
+    // GitHub's pull_request payload carries the number at the top level too.
+    expect(body.number).toBe(prData.number);
     expect(body.pull_request.merged).toBe(true);
     expect(body.installation).toBeDefined();
     expect(body.installation.id).toBe(1);
+    // The delivery records where it was sent, as prebuilt deliveries do.
+    expect(webhooks.getDeliveries().at(-1)!.url).toBe("https://hooks.example/receiver");
   });
 
   it("respects selected repository_selection", async () => {
