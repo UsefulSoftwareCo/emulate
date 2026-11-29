@@ -1,8 +1,16 @@
 # Changelog
 
-## 0.17.6
+## 0.17.7
 
 <!-- release:start -->
+
+### Fixes
+
+- **Gmail's `rfc822msgid:` search finds the message.** The operator's value kept a leading `:`, so no message ever matched. It now matches the Message-ID with or without angle brackets and in any case, as Gmail does, and every search operator takes its value by the operator's own length.
+
+<!-- release:end -->
+
+## 0.17.6
 
 ### New Features
 
@@ -14,8 +22,6 @@
 
 - **The OpenAI emulator answers a request of any shape at its stated limit.** A body of many messages within 32 MiB used to answer 500 and record no usage (the token count spread every message into one call), and a long input could exhaust the instance's memory.
 - **The MCP sign-in pages' seed hint works.** It now names `POST /_emulate/seed` with `{"users":[...]}`, which adds a user on the MCP service and on GitHub's MCP surface, instead of a `/__seed` body that seeded nothing there and replaced the instance.
-
-<!-- release:end -->
 
 ## 0.17.5
 
