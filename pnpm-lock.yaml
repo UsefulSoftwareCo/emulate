@@ -578,6 +578,9 @@ importers:
       typescript:
         specifier: ^5.7
         version: 5.9.3
+      wrangler:
+        specifier: 4.107.1
+        version: 4.107.1
 
   packages/@emulators/context:
     dependencies:
