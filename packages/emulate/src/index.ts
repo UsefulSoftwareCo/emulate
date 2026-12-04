@@ -83,6 +83,8 @@ Global catalog:
   returns a push unsent.
   MCP OAuth compliance scenarios are configured under mcp.oauth in seed data;
   see the MCP manifest seed schema for issuer, resource, DCR, and token-auth knobs.
+  Microsoft Graph supports JSON mail drafts, replies, sends, and file attachments
+  under /v1.0/me/messages (files smaller than 3 MB; no MIME or upload sessions).
   Microsoft Graph includes OneDrive file content upload/download routes under
   /v1.0/me/drive and /v1.0/drives/:driveId.
   X emulates v2 direct messages, DM media, webhooks with X Activity API DM
